@@ -572,6 +572,25 @@
   var hf = location.hash.match(/^#f=(\w+)/);
   if (hf) { var fbtn = document.querySelector('.filters button[data-f="' + hf[1] + '"]'); if (fbtn) setTimeout(function () { fbtn.click(); }, 50); }
 
+  /* ---------- art direction: brand switcher + viewer ---------- */
+  var adx = $('#art-direction');
+  if (adx) {
+    var atabs = $$('.adx-tab', adx), apanels = $$('.adx-panel', adx);
+    atabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        var b = t.getAttribute('data-b');
+        atabs.forEach(function (o) { var on = o === t; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        apanels.forEach(function (p) { var on = p.getAttribute('data-b') === b; p.classList.toggle('on', on); p.hidden = !on; });
+        if (window.ScrollTrigger) ScrollTrigger.refresh();
+      });
+    });
+    apanels.forEach(function (p) {
+      var bs = $$('.adx-f', p), name = $('.adx-meta h3', p).textContent;
+      var its = bs.map(function (b) { var im = $('img', b); return { src: im.currentSrc || im.src, thumb: im.currentSrc || im.src, title: name, text: im.alt, alt: im.alt, el: function () { return im; } }; });
+      bs.forEach(function (b, i) { b.addEventListener('click', function () { LB.open(its, i, $('img', b)); }); });
+    });
+  }
+
   /* ---------- homepage films: pick a film ---------- */
   var fmain = $('.fh-main');
   if (fmain) {
@@ -724,7 +743,7 @@
       nav.classList.toggle('is-hidden', down && y > 240 && !nav.classList.contains('open'));
       lastY = y;
     } });
-    var map = { about: '#about', systems: '#systems', work: '#work', photo: '#photo', films: '#films' };
+    var map = { about: '#about', systems: '#systems', work: '#work', 'art-direction': '#art-direction', photo: '#photo', films: '#films' };
     Object.keys(map).forEach(function (k) {
       var sec = $(map[k]), link = $('.nav-links a[href$="' + map[k] + '"]', nav);
       if (!sec || !link) return;
@@ -741,107 +760,24 @@
     return;
   }
 
-  /* ---------- intro scroll story ---------- */
+  /* ---------- intro: opens on the line, glides into the site, and stays reachable by scrolling back up ---------- */
   var intro = $('#intro');
   if (intro) (function () {
-    var brief = $('#brief'), keyv = $('#keyv'), scan = $('.scan', keyv);
-    var fmts = $$('.fmt', intro), rings = $$('#rings i'), finalP = $('#introFinal');
-    var tileNum = $('#tileNum'), tileLab = $('#tileLab'), cap = $('#introCap'), stepEl = $('#introStep'), bar = $('#introBar');
+    var rings = $$('#rings i'), finalP = $('#introFinal'), sign = $('#introSign');
     var ringCols = ['#EB7A4B', '#D9623A', '#BC4A2B', '#963520', '#6E2416', '#4A170E', '#2E0F09'];
     rings.forEach(function (r, i) { r.style.background = ringCols[i]; r.style.width = r.style.height = '120px'; });
-    var scenes = [
-      { n: '01', l: 'Brief', c: '<em>One</em> brief.' },
-      { n: '01', l: 'Image', c: '<em>One</em> image.' },
-      { n: '250+', l: 'A month', c: '<em>Hundreds</em> of formats.' },
-      { n: '1', l: 'System', c: '<em>One</em> system behind it.' }
-    ];
-    var curScene = -1;
-    function setScene(i) {
-      if (i === curScene) return; curScene = i;
-      var s = scenes[i];
-      tileNum.textContent = s.n; tileLab.textContent = s.l; stepEl.textContent = '0' + (i + 1) + ' / 04';
-      cap.innerHTML = s.c.replace(/(<em>.*?<\/em>|[^\s<]+)/g, '<span class="w">$1</span>');
-      gsap.to($$('.w', cap), { opacity: 1, y: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out' });
-      gsap.fromTo('.tile', { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
-    }
-    setScene(0);
-
-    var small = innerWidth < 700;
-    var scatter = [[-36, -20], [-20, -30], [20, -29], [37, -17], [-40, 6], [40, 8], [-30, 27], [-12, 33], [12, 33], [31, 26], [-22, -2], [23, 0]];
-    if (small) scatter = scatter.map(function (p) { return [p[0] * 0.95, p[1] * 0.7 + 8]; });
-    var useN = small ? 8 : fmts.length;
-    fmts.forEach(function (f, i) { if (i >= useN) f.style.display = 'none'; });
-    var vw = function (v) { return v * innerWidth / 100; }, vh = function (v) { return v * innerHeight / 100; };
-
-    function gridPos(i) {
-      var cols = small ? 4 : 6, rows = Math.ceil(useN / cols);
-      var cell = Math.min(small ? 88 : 168, (innerWidth - 40) / cols);
-      var c = i % cols, r = Math.floor(i / cols);
-      return { x: (c - (cols - 1) / 2) * cell, y: (r - (rows - 1) / 2) * cell * 1.35 + vh(2), s: (cell - (small ? 10 : 22)) / 150 };
-    }
-
-    var title = $('#introTitle'), sign = $('#introSign');
-    gsap.set(brief, { rotateX: 52, rotateZ: -10, y: vh(8), scale: 0.92, opacity: 0 });
-    gsap.set('.intro-hud', { opacity: 0, y: 12 });
-    gsap.set(keyv, { y: vh(60), rotateX: 35, opacity: 0, filter: 'brightness(.35) saturate(.2)' });
-    gsap.set(fmts, { x: 0, y: 0, scale: 0.2, opacity: 0, rotate: 0 });
-    gsap.set(finalP, { opacity: 0, y: 30 });
+    gsap.set(['#introTitle', '.intro-hud', '#introObjects', '.intro-progress', '#skipIntro'], { autoAlpha: 0 });
     gsap.set(rings, { scale: 0 });
-
-    document.documentElement.classList.add('intro-on');
-    // tuck the hero under exactly one viewport of the intro, whatever the mobile toolbar is doing
-    var heroTuck = $('#top');
+    var root = document.documentElement, heroEl = $('#top'), heroH1 = $('#top h1'), stage = $('.intro-stage', intro);
+    root.classList.add('intro-on');
+    intro.style.height = '230vh'; intro.style.height = '230lvh';
     var lvProbe = document.createElement('div');
     lvProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
     document.body.appendChild(lvProbe);
-    // use the tallest viewport (browser bars hidden) so no strip opens up when mobile toolbars collapse
-    function tuck() { if (heroTuck) heroTuck.style.marginTop = (-Math.max(window.innerHeight, lvProbe.offsetHeight)) + 'px'; }
+    function tuck() { if (heroEl) heroEl.style.marginTop = (-Math.max(window.innerHeight, lvProbe.offsetHeight)) + 'px'; }
     tuck(); ScrollTrigger.addEventListener('refreshInit', tuck);
-    var tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: {
-      trigger: intro, invalidateOnRefresh: true, start: 'top top', end: 'bottom bottom', scrub: 0.8,
-      onUpdate: function (self) {
-        var p = self.progress; bar.style.transform = 'scaleX(' + p + ')';
-        setScene(p < 0.2 ? 0 : p < 0.38 ? 1 : p < 0.6 ? 2 : 3);
-        if (p > 0.38 && p < 0.6) tileNum.textContent = Math.max(1, Math.round(250 * gsap.utils.clamp(0, 1, (p - 0.38) / 0.2))) + (p > 0.57 ? '+' : '');
-      }
-    } });
-    // 0 → 0.9 : title card lifts away, brief settles in behind it
-    tl.to(title, { opacity: 0, y: -vh(10), scale: 0.96, duration: 0.9, ease: 'power2.in' }, 0);
-    tl.to('.intro-hud', { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 0.7);
-    tl.to(brief, { opacity: 1, duration: 0.6 }, 0.45);
-    tl.to(brief, { rotateX: 18, rotateZ: -4, y: 0, scale: 1, duration: 1.4, ease: 'power1.out' }, 0.45);
-    // 1.8 → 3.6 : brief exits, key visual develops
-    tl.to(brief, { x: -vw(46), y: vh(18), rotateZ: -24, rotateX: 40, opacity: 0, duration: 1.6, ease: 'power2.in' }, 1.8);
-    tl.to(keyv, { y: 0, rotateX: 0, opacity: 1, duration: 1.4, ease: 'power2.out' }, 2.0);
-    tl.fromTo(scan, { top: '-20%' }, { top: '110%', duration: 1.4 }, 2.4);
-    tl.to(keyv, { filter: 'brightness(1) saturate(1)', duration: 1.2 }, 2.5);
-    // 3.9 → 6.0 : formats multiply
-    tl.to(keyv, { scale: small ? 0.7 : 0.78, duration: 1.4 }, 3.9);
-    fmts.slice(0, useN).forEach(function (f, i) {
-      var p = scatter[i % scatter.length];
-      tl.to(f, { x: vw(p[0]), y: vh(p[1]), scale: small ? 0.62 : 0.9, opacity: 1, rotate: (i % 2 ? 1 : -1) * (4 + (i % 4)), duration: 1.6, ease: 'power3.out' }, 3.9 + i * 0.07);
-    });
-    // 6.4 → 8.2 : snap into a system
-    tl.to(keyv, { scale: 0.3, opacity: 0, duration: 1.0, ease: 'power2.in' }, 6.4);
-    fmts.slice(0, useN).forEach(function (f, i) {
-      var g = gridPos(i);
-      tl.to(f, { x: g.x, y: g.y, scale: g.s, rotate: 0, duration: 1.4, ease: 'power3.inOut' }, 6.5 + i * 0.03);
-    });
-    tl.to($$('.code', intro), { opacity: 1, duration: 0.6, stagger: 0.03 }, 7.6);
-    // 8.6 → 10.6 : resolve into the line, then open into the hero
-    tl.to(fmts.slice(0, useN), { opacity: 0, scale: '-=0.15', duration: 0.8, stagger: 0.02, ease: 'power2.in' }, 8.6);
-    tl.to('.intro-hud', { opacity: 0, y: -20, duration: 0.6 }, 8.6);
-    tl.to(finalP, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 9.4);
-    tl.to(sign, { opacity: 1, duration: 0.8 }, 9.9);
-    rings.forEach(function (r, i) { tl.to(r, { scale: (innerWidth > innerHeight ? innerWidth : innerHeight) / 120 * (3.4 - i * 0.22), duration: 1.8, ease: 'power2.in' }, 10.2 + i * 0.08); });
-    tl.to(finalP, { color: '#FFF4EE', duration: 0.8 }, 10.6);
-    tl.to($('em', finalP), { color: '#FFB38C', duration: 0.8 }, 10.6);
-    tl.to(sign, { color: 'rgba(255,244,238,.75)', duration: 0.8 }, 10.6);
-    // 11.9 → 12.9 : hand-off. The hero already sits underneath the last screen of the intro
-    // (see .intro-on .hero), so the stage dissolves straight into it: no blank frames, no jump.
-    var heroH1 = $('#top h1'), stage = $('.intro-stage', intro), heroEl = $('#top');
-    // the intro line glides onto the hero headline, tracking it live, then the two cross-dissolve
-    // mirror the hero headline's line breaks so the two lines overlay exactly at any width
+
+    // mirror the hero headline's line breaks so the two lines overlay exactly
     function words(el) {
       var out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       while (w.nextNode()) { var n = w.currentNode, re = /\S+/g, m; while ((m = re.exec(n.data))) out.push([n, m.index, m.index + m[0].length]); }
@@ -869,25 +805,44 @@
     var hand = { t: 0 };
     function applyHand() {
       if (!heroH1) return;
-      var t = hand.t, cy = Number(gsap.getProperty(finalP, 'y')) || 0;
+      var t = hand.t;
+      gsap.set(finalP, { y: 0, scale: 1 });
       var fr = finalP.getBoundingClientRect(), r = heroH1.getBoundingClientRect();
-      var shift = (r.top + r.height / 2) - (fr.top + fr.height / 2 - cy);
+      var shift = (r.top + r.height / 2) - (fr.top + fr.height / 2);
       var sc = parseFloat(getComputedStyle(heroH1).fontSize) / parseFloat(getComputedStyle(finalP).fontSize);
       gsap.set(finalP, { y: shift * t, scale: 1 + (sc - 1) * t });
     }
-    tl.to(sign, { opacity: 0, duration: 0.35 }, 11.9);
-    // taps belong to the intro until it starts dissolving, then to the hero underneath
-    var root = document.documentElement, skipBtn = $('#skipIntro');
-    tl.eventCallback('onUpdate', function () {
-      var handed = tl.time() >= 12.4;
-      root.classList.toggle('intro-handed', handed);
-      if (skipBtn) skipBtn.classList.toggle('off', tl.time() >= 11.9);
-    });
-    tl.to(hand, { t: 1, duration: 1.0, ease: 'power2.inOut', onUpdate: applyHand }, 11.95);
-    tl.to(stage, { opacity: 0, duration: 0.5, ease: 'power1.inOut' }, 12.45);
-    tl.set(stage, { visibility: 'hidden' }, 12.96);
 
-    $('#skipIntro').addEventListener('click', function () { scrollTo($('#top')); });
+    // the opening frame: the line and the name, shown straight away
+    gsap.set(finalP, { opacity: 1 });
+    gsap.fromTo(finalP, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8, ease: 'power2.out', delay: 0.1 });
+    gsap.fromTo(sign, { opacity: 0 }, { opacity: 1, duration: 0.6, delay: 0.45 });
+
+    // scroll-driven zoom: plays forward on its own once, and reverses when scrolling back up
+    var tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: {
+      trigger: intro, invalidateOnRefresh: true, start: 'top top', end: 'bottom bottom', scrub: 0.6
+    } });
+    var big = function () { return Math.max(innerWidth, innerHeight) / 120; };
+    rings.forEach(function (r, i) { tl.to(r, { scale: function () { return big() * (3.4 - i * 0.22); }, duration: 1.5, ease: 'power2.in' }, 0 + i * 0.07); });
+    tl.fromTo(finalP, { color: '#1B1411' }, { color: '#FFF4EE', duration: 0.6 }, 0.55);
+    tl.fromTo($('em', finalP), { color: '#B3281A' }, { color: '#FFB38C', duration: 0.6 }, 0.55);
+    tl.fromTo(sign, { opacity: 1 }, { opacity: 0, duration: 0.4, immediateRender: false }, 1.15);
+    tl.to(hand, { t: 1, duration: 0.9, ease: 'power2.inOut', onUpdate: applyHand }, 1.3);
+    tl.fromTo(stage, { opacity: 1 }, { opacity: 0, duration: 0.45, ease: 'power1.inOut', immediateRender: false }, 1.8);
+    tl.set(stage, { visibility: 'hidden' }, 2.26);
+    tl.eventCallback('onUpdate', function () { root.classList.toggle('intro-handed', tl.time() >= 1.75); });
+
+    function introEnd() { return intro.offsetTop + intro.offsetHeight - window.innerHeight; }
+    var auto = true;
+    function stopAuto() { auto = false; }
+    ['wheel', 'touchstart', 'keydown'].forEach(function (ev) { window.addEventListener(ev, stopAuto, { once: true, passive: true }); });
+    if (!(location.hash.length > 1) && window.scrollY < 10) {
+      setTimeout(function () {
+        if (!auto || window.scrollY > 10) return;
+        if (window.__lenis) window.__lenis.scrollTo(introEnd(), { duration: 2.4, easing: function (x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; } });
+        else window.scrollTo({ top: introEnd(), behavior: 'smooth' });
+      }, 1000);
+    }
   })();
 
   /* ---------- hero ---------- */
